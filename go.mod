@@ -1,4 +1,4 @@
-module github.com/jordanocokoljic/exodus
+module github.com/jordanocokoljic/pgdelta
 
 go 1.27.3
 
