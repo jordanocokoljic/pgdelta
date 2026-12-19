@@ -16,11 +16,19 @@ type schemaMigration struct {
 	CompletedAt sql.Null[time.Time] `db:"completed_at"`
 }
 
-func ensureSchemaMigrationTable(ctx context.Context, conn *pgx.Conn) error {
+func ensureSchema(ctx context.Context, conn *pgx.Conn) error {
+	if _, err := conn.Exec(ctx, "create schema if not exists pgdelta"); err != nil {
+		return fmt.Errorf("creating pgdelta schema: %w", err)
+	}
+
+	return nil
+}
+
+func ensureMigrationTable(ctx context.Context, conn *pgx.Conn) error {
 	if _, err := conn.Exec(
 		ctx,
 		`
-		create table if not exists public.schema_migration (
+		create table if not exists pgdelta.schema_migration (
 			version bigint primary key check (version > 0),
 			started_at timestamptz not null default now(),
 			completed_at timestamptz
@@ -41,7 +49,7 @@ func getCurrentSchemaMigration(ctx context.Context, conn *pgx.Conn) (schemaMigra
 			version,
 			started_at,
 			completed_at
-		from public.schema_migration
+		from pgdelta.schema_migration
 		order by version desc
 		limit 1
 		`,
@@ -70,7 +78,7 @@ func createDirtySchemaMigration(
 	if _, err := conn.Exec(
 		ctx,
 		`
-		insert into public.schema_migration (version)
+		insert into pgdelta.schema_migration (version)
 		values ($1)
 		`,
 		version,
@@ -88,7 +96,7 @@ func markSchemaMigrationCompleted(
 	rows, _ := conn.Query(
 		ctx,
 		`
-		update public.schema_migration
+		update pgdelta.schema_migration
 		set completed_at = now()
 		where version = $1
 		returning version

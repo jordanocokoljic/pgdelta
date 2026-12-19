@@ -13,7 +13,11 @@ import (
 )
 
 func Setup(ctx context.Context, conn *pgx.Conn) error {
-	if err := ensureSchemaMigrationTable(ctx, conn); err != nil {
+	if err := ensureSchema(ctx, conn); err != nil {
+		return fmt.Errorf("ensuring pgdelta schema: %w", err)
+	}
+
+	if err := ensureMigrationTable(ctx, conn); err != nil {
 		return fmt.Errorf("ensuring migration table: %w", err)
 	}
 
