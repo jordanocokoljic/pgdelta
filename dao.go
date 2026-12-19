@@ -1,4 +1,4 @@
-package exodus
+package pgdelta
 
 import (
 	"context"
