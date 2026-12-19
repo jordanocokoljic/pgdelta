@@ -96,3 +96,54 @@ func Up(ctx context.Context, conn *pgx.Conn, schemaFS fs.FS) error {
 
 	return nil
 }
+
+func Matches(ctx context.Context, conn *pgx.Conn, schemaFS fs.FS) (bool, error) {
+	migration, err := getCurrentSchemaMigration(ctx, conn)
+	if err != nil {
+		return false, fmt.Errorf("getting current schema migration: %w", err)
+	}
+
+	if !migration.CompletedAt.Valid {
+		return false, fmt.Errorf(
+			"last applied migration (v%d) left database dirty",
+			migration.Version,
+		)
+	}
+
+	greatest := int64(0)
+	err = fs.WalkDir(schemaFS, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		if d.IsDir() {
+			if path == "." {
+				return nil
+			}
+
+			return fs.SkipDir
+		}
+
+		prefix, _, ok := strings.Cut(path, ".")
+		if !ok {
+			return nil
+		}
+
+		version, err := strconv.ParseInt(prefix, 10, 64)
+		if err != nil {
+			return nil
+		}
+
+		if version > greatest {
+			greatest = version
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		return false, fmt.Errorf("walking migration directory: %w", err)
+	}
+
+	return greatest == migration.Version, nil
+}
